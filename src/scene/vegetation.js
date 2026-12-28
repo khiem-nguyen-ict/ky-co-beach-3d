@@ -276,6 +276,151 @@ function buildCoconutFrondGeometry(length = 3.4, archDroop = 1.15, leafletScale 
 
   return mergeGeometries(parts, false);
 }
+/**
+ * Builds a dead/brown coconut palm frond geometry with the same pinnate
+ * construction as buildCoconutFrondGeometry but muted brown/tan/ochre vertex
+ * colors, steeper droop, and a slight twist along the rachis.
+ */
+function buildCoconutDeadFrondGeometry(length = 4.0, archDroop = 1.9, leafletScale = 1.0, tintShift = 0) {
+  const parts = [];
+
+  // 1. Curved central rachis (spine) along +Y, drooping in -Z
+  const rachisSegs = 16;
+  const rachisCurvePoints = [];
+  for (let i = 0; i <= rachisSegs; i++) {
+    const t = i / rachisSegs;
+    const y = (0.18 * Math.sin(t * Math.PI) - 0.35 * t * t + 0.05 * t) * length;
+    const z = -Math.pow(t, 1.5) * archDroop * 1.2;
+    rachisCurvePoints.push(new THREE.Vector3(0, y, z));
+  }
+  const rachisCurve = new THREE.CatmullRomCurve3(rachisCurvePoints);
+  const rachisGeo = new THREE.TubeGeometry(rachisCurve, 16, 0.042 * leafletScale, 6, false);
+
+  // Taper rachis toward tip and color muted brown at base -> darker brown toward tip
+  const rNonIdx = prepareForMerge(rachisGeo, '#8a6a3a');
+  const rPos = rNonIdx.attributes.position;
+  const rCol = rNonIdx.attributes.color;
+  const baseCol = new THREE.Color('#8a6a3a');
+  const tipCol = new THREE.Color('#6b4f2a');
+  const tmpCol = new THREE.Color();
+
+  for (let i = 0; i < rPos.count; i++) {
+    const py = rPos.getY(i);
+    const t = THREE.MathUtils.clamp(py / length, 0, 1);
+    const center = rachisCurve.getPoint(t);
+    const taper = 1.0 - t * 0.78;
+    rPos.setX(i, center.x + (rPos.getX(i) - center.x) * taper);
+    rPos.setZ(i, center.z + (rPos.getZ(i) - center.z) * taper);
+
+    // Slight twist rotation along the rachis length
+    const twist = t * 0.18;
+    const ct = Math.cos(twist);
+    const st = Math.sin(twist);
+    const dx = rPos.getX(i) - center.x;
+    const dz = rPos.getZ(i) - center.z;
+    rPos.setX(i, center.x + dx * ct - dz * st);
+    rPos.setZ(i, center.z + dx * st + dz * ct);
+
+    tmpCol.copy(baseCol).lerp(tipCol, t);
+    if (tintShift !== 0) {
+      tmpCol.offsetHSL(tintShift * 0.03, tintShift * 0.04, tintShift * 0.03);
+    }
+    rCol.setXYZ(i, tmpCol.r, tmpCol.g, tmpCol.b);
+  }
+  rNonIdx.computeVertexNormals();
+  parts.push(rNonIdx);
+
+  // 2. Individual angled leaflets (pinnae) along both sides of the rachis
+  const pairCount = 24;
+  const leafBaseCol = new THREE.Color('#7a5a30');
+  const leafMidCol = new THREE.Color('#8b6b3f');
+  const leafTipCol = new THREE.Color('#9c7a4a');
+
+  for (let p = 0; p < pairCount; p++) {
+    const t = 0.1 + (p / (pairCount - 1)) * 0.87;
+    const origin = rachisCurve.getPoint(t);
+    const tangent = rachisCurve.getTangent(t);
+
+    // Length envelope: shorter near petiole & tip, longest in the middle
+    const env = Math.sin(Math.pow(t, 0.85) * Math.PI);
+    const leafLen = (0.42 + 0.62 * env) * leafletScale;
+    const leafWidth = (0.062 + 0.03 * env) * leafletScale;
+
+    for (const side of [-1, 1]) {
+      // Build a pointed, V-folded, drooping leaflet blade
+      const lSegs = 4;
+      const positions = [];
+      const colors = [];
+
+      // Local axes for leaflet: outward along side*X, swept forward along rachis tangent
+      const sweep = 0.52 + t * 0.25; // forward angle toward frond tip
+      const lift = 0.24 * (1 - t * 0.65); // slight upward V-angle near base
+      const dir = new THREE.Vector3(
+        side * 0.86,
+        tangent.y * sweep + lift,
+        tangent.z * sweep - 0.12 * t
+      );
+      if (!isFinite(dir.lengthSq()) || dir.lengthSq() === 0) dir.set(side * 0.86, lift, -0.12 * t || 1);
+      dir.normalize();
+
+      const sideVec = new THREE.Vector3(0, -tangent.z, tangent.y);
+      if (!isFinite(sideVec.lengthSq()) || sideVec.lengthSq() === 0) sideVec.set(0, 1, 0);
+      sideVec.normalize();
+
+      for (let s = 0; s < lSegs; s++) {
+        const u0 = s / lSegs;
+        const u1 = (s + 1) / lSegs;
+
+        const w0 = leafWidth * Math.sin(Math.pow(u0, 0.65) * Math.PI * 0.92 + 0.15) * (1 - u0 * 0.45);
+        const w1 = leafWidth * (s === lSegs - 1 ? 0.03 : Math.sin(Math.pow(u1, 0.65) * Math.PI * 0.92 + 0.15) * (1 - u1 * 0.45));
+
+        const droop0 = -u0 * u0 * leafLen * (0.32 + t * 0.22);
+        const droop1 = -u1 * u1 * leafLen * (0.32 + t * 0.22);
+
+        const p0 = origin.clone().addScaledVector(dir, u0 * leafLen);
+        p0.z += droop0;
+        const p1 = origin.clone().addScaledVector(dir, u1 * leafLen);
+        p1.z += droop1;
+
+        const p0L = p0.clone().addScaledVector(sideVec, -w0 * 0.5);
+        const p0R = p0.clone().addScaledVector(sideVec, w0 * 0.5);
+        const p1L = p1.clone().addScaledVector(sideVec, -w1 * 0.5);
+        const p1R = p1.clone().addScaledVector(sideVec, w1 * 0.5);
+
+        // Two triangles per quad segment
+        positions.push(
+          p0L.x, p0L.y, p0L.z,
+          p0R.x, p0R.y, p0R.z,
+          p1R.x, p1R.y, p1R.z,
+
+          p0L.x, p0L.y, p0L.z,
+          p1R.x, p1R.y, p1R.z,
+          p1L.x, p1L.y, p1L.z
+        );
+
+        const c0 = tmpCol.copy(leafBaseCol).lerp(leafMidCol, u0).clone();
+        const c1 = leafMidCol.clone().lerp(leafTipCol, u1);
+        if (tintShift !== 0) {
+          c0.offsetHSL(tintShift * 0.03, tintShift * 0.04, tintShift * 0.04);
+          c1.offsetHSL(tintShift * 0.03, tintShift * 0.04, tintShift * 0.04);
+        }
+
+        const segCols = [c0, c0, c1, c0, c1, c1];
+        for (const c of segCols) {
+          colors.push(c.r, c.g, c.b);
+        }
+      }
+
+      const leafGeo = new THREE.BufferGeometry();
+      leafGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      leafGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      leafGeo.computeVertexNormals();
+      parts.push(leafGeo);
+    }
+  }
+
+  return mergeGeometries(parts, false);
+}
 
 /**
  * Builds a single curved coconut palm tree with ringed bark texture,
@@ -328,7 +473,7 @@ function createCoconutTree(rng, scale, shared) {
 
   // Fibrous crownshaft / petiole base wrap at apex
   const crownBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18 * scale, 0.14 * scale, 0.42 * scale, 8),
+    new THREE.CylinderGeometry(0.22 * scale, 0.17 * scale, 0.42 * scale, 8),
     shared.crownWrapMat
   );
   crownBase.position.y = -0.08 * scale;
@@ -379,7 +524,7 @@ function createCoconutTree(rng, scale, shared) {
   }
 
   // Layered pinnate coconut fronds in 3 natural tiers
-  const frondCount = 14 + Math.floor(rng() * 5);
+  const frondCount = 13 + Math.floor(rng() * 6);
   for (let i = 0; i < frondCount; i++) {
     const tier = i < Math.floor(frondCount * 0.35) ? 0 : i < Math.floor(frondCount * 0.7) ? 1 : 2; // 0: upper, 1: mid, 2: lower drooping
     const frondGeo = shared.frondGeos[tier % shared.frondGeos.length];
@@ -402,6 +547,22 @@ function createCoconutTree(rng, scale, shared) {
     frond.rotation.x = basePitch;
     holder.add(frond);
     crownGroup.add(holder);
+
+    // Probability-gated dead frond on the lowest tier
+    if (tier === 2 && rng() < 0.4) {
+      const deadFrond = new THREE.Mesh(shared.deadFrondGeo, shared.deadFrondMat);
+      deadFrond.scale.setScalar(scale * (0.85 + rng() * 0.22));
+      deadFrond.castShadow = true;
+      const deadHolder = new THREE.Group();
+      deadHolder.rotation.y = yaw + (rng() - 0.5) * 0.7;
+      deadHolder.position.y = -0.07 * scale;
+      deadHolder.position.x = (rng() - 0.5) * 0.15 * scale;
+      deadHolder.position.z = (rng() - 0.5) * 0.15 * scale;
+      deadFrond.rotation.x = 1.05 + rng() * 0.4;
+      deadFrond.rotation.z = (rng() - 0.5) * 0.45;
+      deadHolder.add(deadFrond);
+      crownGroup.add(deadHolder);
+    }
 
     frondAnimators.push({
       frond,
@@ -797,11 +958,20 @@ export function createVegetation() {
     calyxGeo: new THREE.CylinderGeometry(0.055, 0.08, 0.05, 6),
     stemGeo: new THREE.CylinderGeometry(0.018, 0.026, 0.36, 5),
     frondGeos: [
-      buildCoconutFrondGeometry(3.25, 0.95, 0.96, 0.35), // upper fresher green
-      buildCoconutFrondGeometry(3.55, 1.25, 1.04, 0.0),  // mid vibrant green
-      buildCoconutFrondGeometry(3.45, 1.55, 1.0, -0.35), // lower slightly warmer olive
+      buildCoconutFrondGeometry(4.2, 0.95, 0.96, 0.35), // upper fresher green
+      buildCoconutFrondGeometry(4.7, 1.25, 1.04, 0.0),  // mid vibrant green
+      buildCoconutFrondGeometry(4.5, 1.55, 1.0, -0.35), // lower slightly warmer olive
     ],
+    deadFrondGeo: buildCoconutDeadFrondGeometry(4.6, 2.1, 1.05, -0.15),
+    deadFrondMat: new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.66,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    }),
   };
+
+  console.info('coconut frond geo lengths increased; dead fronds enabled');
 
   // 1. Coconut palms along the back of the sandy bay
   const coconutZones = [
@@ -818,6 +988,8 @@ export function createVegetation() {
 
     const { coconutTree, crownGroup, frondAnimators, phase } = createCoconutTree(rng, scale, sharedCoconut);
     coconutTree.position.set(x, y - 0.22, z);
+    coconutTree.rotation.x = (rng() - 0.5) * 0.06;
+    coconutTree.rotation.z = (rng() - 0.5) * 0.06;
     coconutTree.rotation.y = rng() * Math.PI * 2;
     group.add(coconutTree);
     animatedCoconuts.push({ crownGroup, frondAnimators, phase });
