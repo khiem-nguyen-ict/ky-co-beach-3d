@@ -33,7 +33,7 @@ function prepareForMerge(geo, colorHex) {
 /**
  * Generates procedural ringed, fibrous coconut palm bark color + bump CanvasTextures.
  */
-function createPalmBarkTextures() {
+function createCoconutBarkTextures() {
   const width = 256;
   const height = 512;
 
@@ -145,7 +145,7 @@ function createPalmBarkTextures() {
  * Builds a single realistic pinnate palm frond BufferGeometry:
  * curved central rachis + ~40 individual angled, drooping leaflets with vertex color gradients.
  */
-function buildPinnateFrondGeometry(length = 3.4, archDroop = 1.15, leafletScale = 1.0, tintShift = 0) {
+function buildCoconutFrondGeometry(length = 3.4, archDroop = 1.15, leafletScale = 1.0, tintShift = 0) {
   const parts = [];
 
   // 1. Curved central rachis (spine) along +Y, drooping in -Z
@@ -153,12 +153,12 @@ function buildPinnateFrondGeometry(length = 3.4, archDroop = 1.15, leafletScale 
   const rachisCurvePoints = [];
   for (let i = 0; i <= rachisSegs; i++) {
     const t = i / rachisSegs;
-    const y = t * length;
-    const z = -Math.pow(t, 1.85) * archDroop;
+    const y = (0.18 * Math.sin(t * Math.PI) - 0.35 * t * t + 0.05 * t) * length;
+    const z = -Math.pow(t, 1.5) * archDroop * 1.2;
     rachisCurvePoints.push(new THREE.Vector3(0, y, z));
   }
   const rachisCurve = new THREE.CatmullRomCurve3(rachisCurvePoints);
-  const rachisGeo = new THREE.TubeGeometry(rachisCurve, 14, 0.032 * leafletScale, 5, false);
+  const rachisGeo = new THREE.TubeGeometry(rachisCurve, 16, 0.042 * leafletScale, 6, false);
 
   // Taper rachis toward tip and color yellowish-olive at base -> rich green toward tip
   const rNonIdx = prepareForMerge(rachisGeo, '#4d822b');
@@ -186,7 +186,7 @@ function buildPinnateFrondGeometry(length = 3.4, archDroop = 1.15, leafletScale 
   parts.push(rNonIdx);
 
   // 2. Individual angled leaflets (pinnae) along both sides of the rachis
-  const pairCount = 20;
+  const pairCount = 24;
   const leafBaseCol = new THREE.Color('#246b29');
   const leafMidCol = new THREE.Color('#398e35');
   const leafTipCol = new THREE.Color('#57ab3e');
@@ -198,8 +198,8 @@ function buildPinnateFrondGeometry(length = 3.4, archDroop = 1.15, leafletScale 
 
     // Length envelope: shorter near petiole & tip, longest in the middle
     const env = Math.sin(Math.pow(t, 0.85) * Math.PI);
-    const leafLen = (0.34 + 0.56 * env) * leafletScale;
-    const leafWidth = (0.048 + 0.022 * env) * leafletScale;
+    const leafLen = (0.42 + 0.62 * env) * leafletScale;
+    const leafWidth = (0.062 + 0.03 * env) * leafletScale;
 
     for (const side of [-1, 1]) {
       // Build a pointed, V-folded, drooping leaflet blade
@@ -282,8 +282,8 @@ function buildPinnateFrondGeometry(length = 3.4, archDroop = 1.15, leafletScale 
  * root flare, crownshaft, green & brown coconut clusters on stems,
  * and multi-leaflet pinnate fronds with breeze animation data.
  */
-function createPalmTree(rng, scale, shared) {
-  const palm = new THREE.Group();
+function createCoconutTree(rng, scale, shared) {
+  const coconutTree = new THREE.Group();
   const crownGroup = new THREE.Group();
   const frondAnimators = [];
 
@@ -317,14 +317,14 @@ function createPalmTree(rng, scale, shared) {
     seg.rotation.z = -angle;
     seg.castShadow = true;
     seg.receiveShadow = true;
-    palm.add(seg);
+    coconutTree.add(seg);
 
     curX += Math.sin(angle) * segLen;
     curY += Math.cos(angle) * segLen;
   }
 
   crownGroup.position.set(curX, curY, curZ);
-  palm.add(crownGroup);
+  coconutTree.add(crownGroup);
 
   // Fibrous crownshaft / petiole base wrap at apex
   const crownBase = new THREE.Mesh(
@@ -344,7 +344,7 @@ function createPalmTree(rng, scale, shared) {
 
     const stemMesh = new THREE.Mesh(shared.stemGeo, shared.stemMat);
     stemMesh.scale.setScalar(scale);
-    stemMesh.rotation.z = -0.58;
+    stemMesh.rotation.z = -0.72;
     stemMesh.position.set(0.14 * scale, -0.08 * scale, 0);
     stemGroup.add(stemMesh);
 
@@ -361,7 +361,7 @@ function createPalmTree(rng, scale, shared) {
       const dist = (0.21 + (c % 2) * 0.08) * scale;
       coco.position.set(
         dist * Math.cos(spreadAngle),
-        (-0.18 - c * 0.055) * scale,
+        (-0.26 - c * 0.06) * scale,
         dist * Math.sin(spreadAngle)
       );
       coco.rotation.set(rng() * 0.3, rng() * Math.PI, rng() * 0.3);
@@ -378,10 +378,10 @@ function createPalmTree(rng, scale, shared) {
     crownGroup.add(stemGroup);
   }
 
-  // Multi-leaflet pinnate palm fronds in 3 natural whorls
-  const frondCount = 13;
+  // Layered pinnate coconut fronds in 3 natural tiers
+  const frondCount = 14 + Math.floor(rng() * 5);
   for (let i = 0; i < frondCount; i++) {
-    const tier = i < 4 ? 0 : i < 9 ? 1 : 2; // 0: upper, 1: mid, 2: lower drooping
+    const tier = i < Math.floor(frondCount * 0.35) ? 0 : i < Math.floor(frondCount * 0.7) ? 1 : 2; // 0: upper, 1: mid, 2: lower drooping
     const frondGeo = shared.frondGeos[tier % shared.frondGeos.length];
     const frond = new THREE.Mesh(frondGeo, shared.frondMat);
     frond.scale.setScalar(scale * (0.92 + rng() * 0.16));
@@ -390,10 +390,10 @@ function createPalmTree(rng, scale, shared) {
     const yaw = (i / frondCount) * Math.PI * 2 + tier * 0.45 + rng() * 0.28;
     const basePitch =
       tier === 0
-        ? 0.34 + rng() * 0.14
+        ? 0.22 + rng() * 0.12
         : tier === 1
-          ? 0.72 + rng() * 0.18
-          : 1.05 + rng() * 0.18;
+          ? 0.58 + rng() * 0.16
+          : 0.95 + rng() * 0.16;
 
     const holder = new THREE.Group();
     holder.rotation.y = yaw;
@@ -411,7 +411,7 @@ function createPalmTree(rng, scale, shared) {
     });
   }
 
-  return { palm, crownGroup, frondAnimators, phase: rng() * Math.PI * 2 };
+  return { coconutTree, crownGroup, frondAnimators, phase: rng() * Math.PI * 2 };
 }
 
 /**
@@ -531,7 +531,7 @@ function buildPandanusGeometry(seed) {
  * Builds a tropical coastal Fan Palm (Licuala / Livistona style)
  * with clumping stems and radiating pleated fan-shaped palmate leaves.
  */
-function buildFanPalmGeometry(seed) {
+function buildCoconutFoliageGeometry(seed) {
   const rng = createRng(seed);
   const parts = [];
 
@@ -753,12 +753,12 @@ function getTerrainSlope(x, z, centerH) {
 export function createVegetation() {
   const group = new THREE.Group();
   const rng = createRng(777);
-  const animatedPalms = [];
-  const animatedFans = [];
+  const animatedCoconuts = [];
+  const animatedCoconutFoliage = [];
 
   // Shared materials & geometries for coconut palms
-  const barkTextures = createPalmBarkTextures();
-  const sharedPalm = {
+  const barkTextures = createCoconutBarkTextures();
+  const sharedCoconut = {
     trunkMat: new THREE.MeshStandardMaterial({
       map: barkTextures.map,
       bumpMap: barkTextures.bumpMap,
@@ -797,30 +797,30 @@ export function createVegetation() {
     calyxGeo: new THREE.CylinderGeometry(0.055, 0.08, 0.05, 6),
     stemGeo: new THREE.CylinderGeometry(0.018, 0.026, 0.36, 5),
     frondGeos: [
-      buildPinnateFrondGeometry(3.25, 0.95, 0.96, 0.35), // upper fresher green
-      buildPinnateFrondGeometry(3.55, 1.25, 1.04, 0.0),  // mid vibrant green
-      buildPinnateFrondGeometry(3.45, 1.55, 1.0, -0.35), // lower slightly warmer olive
+      buildCoconutFrondGeometry(3.25, 0.95, 0.96, 0.35), // upper fresher green
+      buildCoconutFrondGeometry(3.55, 1.25, 1.04, 0.0),  // mid vibrant green
+      buildCoconutFrondGeometry(3.45, 1.55, 1.0, -0.35), // lower slightly warmer olive
     ],
   };
 
   // 1. Coconut palms along the back of the sandy bay
-  const palmZones = [
+  const coconutZones = [
     [-38, 1.1], [-34, 0.95], [-31, 1.15], [-26, 1.05], [-22, 0.9],
     [-5, 1.05], [1, 1.2], [5, 0.95], [11, 1.1], [16, 1.0],
     [22, 1.15], [27, 0.92], [32, 1.08], [36, 1.0], [40, 0.88],
   ];
 
-  for (const [px, scale] of palmZones) {
+  for (const [px, scale] of coconutZones) {
     const x = px + (rng() - 0.5) * 2.5;
     const shore = getShorelineZ(x);
     const z = shore - 13 - rng() * 7.5;
     const y = getTerrainHeight(x, z);
 
-    const { palm, crownGroup, frondAnimators, phase } = createPalmTree(rng, scale, sharedPalm);
-    palm.position.set(x, y - 0.22, z);
-    palm.rotation.y = rng() * Math.PI * 2;
-    group.add(palm);
-    animatedPalms.push({ crownGroup, frondAnimators, phase });
+    const { coconutTree, crownGroup, frondAnimators, phase } = createCoconutTree(rng, scale, sharedCoconut);
+    coconutTree.position.set(x, y - 0.22, z);
+    coconutTree.rotation.y = rng() * Math.PI * 2;
+    group.add(coconutTree);
+    animatedCoconuts.push({ crownGroup, frondAnimators, phase });
   }
 
   // Shared vertex-colored foliage material for coastal flora
@@ -859,7 +859,7 @@ export function createVegetation() {
 
   // 3. Coastal Pandanus (screwpine) & Fan Palms along beach-to-hill transition & headlands
   const pandanusVariants = [buildPandanusGeometry(501), buildPandanusGeometry(502)];
-  const fanPalmVariants = [buildFanPalmGeometry(601), buildFanPalmGeometry(602)];
+  const coconutFoliageVariants = [buildCoconutFoliageGeometry(601), buildCoconutFoliageGeometry(602)];
 
   for (let i = 0; i < 24; i++) {
     const x = -72 + rng() * 144;
@@ -887,7 +887,7 @@ export function createVegetation() {
     const y = getTerrainHeight(x, z);
 
     if (y > 2.0 && y < 14 && getTerrainSlope(x, z, y) < 1.0) {
-      const geo = fanPalmVariants[i % fanPalmVariants.length];
+      const geo = coconutFoliageVariants[i % coconutFoliageVariants.length];
       const fan = new THREE.Mesh(geo, floraMat);
       const s = 1.0 + rng() * 0.55;
       fan.scale.setScalar(s);
@@ -896,7 +896,7 @@ export function createVegetation() {
       fan.castShadow = true;
       fan.receiveShadow = true;
       group.add(fan);
-      animatedFans.push({ mesh: fan, phase: rng() * Math.PI * 2 });
+      animatedCoconutFoliage.push({ mesh: fan, phase: rng() * Math.PI * 2 });
     }
   }
 
@@ -962,7 +962,7 @@ export function createVegetation() {
   }
 
   function updateVegetation(time) {
-    for (const item of animatedPalms) {
+    for (const item of animatedCoconuts) {
       item.crownGroup.rotation.z = Math.sin(time * 1.1 + item.phase) * 0.04;
       item.crownGroup.rotation.x = Math.cos(time * 0.85 + item.phase) * 0.03;
 
@@ -972,7 +972,7 @@ export function createVegetation() {
       }
     }
 
-    for (const fan of animatedFans) {
+    for (const fan of animatedCoconutFoliage) {
       fan.mesh.rotation.z = Math.sin(time * 1.4 + fan.phase) * 0.03;
     }
   }
