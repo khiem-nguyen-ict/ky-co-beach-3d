@@ -2,6 +2,9 @@
 
 An interactive, real-time 3D rendering of **Kỳ Co Beach** (Quy Nhơn, Bình Định, Vietnam) built with [Three.js](https://threejs.org/) and [Vite](https://vitejs.dev/). Explore a turquoise bay, sandy shore, rock arches, pier, coconut palms, and traditional round boats (thuyền thúng) under a summer sky.
 
+## Live Demo
+
+Try it in your browser: **https://ky-co-beach-3d.vercel.app/**
 ## Features
 
 - Procedural terrain with heightmap and shoreline
