@@ -576,49 +576,91 @@ function createCoconutTree(rng, scale, shared) {
 }
 
 /**
- * Builds a multi-layered tropical coastal shrub geometry variant
- * (woody base stems + overlapping organic leaf clusters in varied greens).
+ * Scatters individual folded leaves (2 triangles each) around a centre. Normals
+ * point mostly outward so the bush shades as one volume; inner leaves are darker.
  */
-function buildShrubGeometryVariant(seed) {
+function addLeafCluster(rng, center, radius, count, hex, parts) {
+  const positions = [];
+  const normals = [];
+  const colors = [];
+  const base = new THREE.Color(hex);
+  const col = new THREE.Color();
+  const [out, axis, side, a, tip, mid, l, r, face, nrm, e] = Array.from({ length: 11 }, () => new THREE.Vector3());
+
+  for (let i = 0; i < count; i++) {
+    out.set(rng() * 2 - 1, rng() * 1.7 - 0.6, rng() * 2 - 1).normalize();
+    const depth = rng();
+    a.copy(out).multiplyScalar(radius * (0.6 + depth * 0.5));
+    a.y *= 0.78;
+    a.add(center);
+    axis.set(rng() * 2 - 1, rng() * 2 - 1, rng() * 2 - 1).addScaledVector(out, 0.6).normalize();
+    side.crossVectors(axis, out).normalize();
+
+    const len = 0.075 + rng() * 0.06;
+    tip.copy(a).addScaledVector(axis, len);
+    mid.copy(a).addScaledVector(axis, len * 0.45).addScaledVector(out, len * 0.12);
+    l.copy(mid).addScaledVector(side, len * 0.3);
+    r.copy(mid).addScaledVector(side, -len * 0.3);
+
+    face.subVectors(l, a).cross(e.subVectors(tip, a)).normalize();
+    const flip = face.dot(out) < 0; // keep the front face outward
+    if (flip) face.negate();
+    nrm.copy(out).addScaledVector(face, 0.5).normalize();
+
+    const light = THREE.MathUtils.clamp(0.35 + depth * 0.45 + out.y * 0.3, 0.25, 1);
+    col.copy(base)
+      .offsetHSL((rng() - 0.5) * 0.06, (rng() - 0.5) * 0.15, (rng() - 0.5) * 0.08)
+      .multiplyScalar(light);
+
+    const tris = flip ? [a, tip, l, a, r, tip] : [a, l, tip, a, tip, r];
+    for (const q of tris) {
+      positions.push(q.x, q.y, q.z);
+      normals.push(nrm.x, nrm.y, nrm.z);
+      colors.push(col.r, col.g, col.b);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  parts.push(geo);
+
+  // Small dark core hides see-through gaps
+  const core = new THREE.IcosahedronGeometry(radius * 0.45, 0);
+  core.translate(center.x, center.y, center.z);
+  parts.push(prepareForMerge(core, '#17331a'));
+}
+
+/**
+ * Coastal shrub variant: woody stems plus clusters of individual leaves.
+ */
+export function buildShrubGeometryVariant(seed) {
   const rng = createRng(seed);
   const parts = [];
-  const leafPalette = ['#1f5f29', '#2d7a35', '#3e913e', '#4aa343'];
+  const leafPalette = ['#2c5e2a', '#3f7a32', '#56903a', '#76a043'];
 
-  // Base woody stems anchored below y=0
-  const stemCount = 3 + Math.floor(rng() * 3);
+  const stemCount = 4 + Math.floor(rng() * 3);
   for (let s = 0; s < stemCount; s++) {
-    const stem = new THREE.CylinderGeometry(0.035, 0.06, 0.65, 5);
-    stem.rotateZ((rng() - 0.5) * 0.55);
-    stem.rotateX((rng() - 0.5) * 0.55);
-    stem.translate((rng() - 0.5) * 0.25, 0.12, (rng() - 0.5) * 0.25);
+    const stem = new THREE.CylinderGeometry(0.018, 0.05, 0.75, 5);
+    stem.rotateZ((rng() - 0.5) * 0.9);
+    stem.rotateX((rng() - 0.5) * 0.9);
+    stem.translate((rng() - 0.5) * 0.25, 0.14, (rng() - 0.5) * 0.25);
     parts.push(prepareForMerge(stem, '#4e3b2b'));
   }
 
-  // Multi-layered foliage clusters (flattened, angled leaf-mounds + radiating leaf fans)
-  const clusterCount = 10 + Math.floor(rng() * 5);
+  const clusterCount = 10 + Math.floor(rng() * 4);
   for (let c = 0; c < clusterCount; c++) {
     const layer = c / clusterCount;
-    const radius = 0.26 + rng() * 0.28;
-    const puff = new THREE.IcosahedronGeometry(radius, 1);
-
-    // Sculpt puff into irregular organic foliage shape
-    const pos = puff.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const vx = pos.getX(i);
-      const vy = pos.getY(i);
-      const vz = pos.getZ(i);
-      const n = 0.82 + 0.32 * Math.sin(vx * 7.1 + vz * 5.3 + c);
-      pos.setXYZ(i, vx * n * 1.15, vy * n * 0.72, vz * n * 1.15);
-    }
-    puff.computeVertexNormals();
-
     const angle = rng() * Math.PI * 2;
-    const dist = (1 - layer * 0.45) * (0.18 + rng() * 0.42);
-    const py = 0.14 + layer * 0.48 + rng() * 0.14;
-    puff.translate(Math.cos(angle) * dist, py, Math.sin(angle) * dist);
-
-    const col = leafPalette[Math.min(leafPalette.length - 1, Math.floor(layer * 2.5 + rng() * 1.5))];
-    parts.push(prepareForMerge(puff, col));
+    const dist = (1 - layer * 0.45) * (0.18 + rng() * 0.45);
+    const center = new THREE.Vector3(
+      Math.cos(angle) * dist,
+      0.18 + layer * 0.48 + rng() * 0.14,
+      Math.sin(angle) * dist
+    );
+    const hex = leafPalette[Math.min(3, Math.floor(layer * 2.5 + rng() * 1.5))];
+    addLeafCluster(rng, center, 0.22 + rng() * 0.2, 120, hex, parts);
   }
 
   return mergeGeometries(parts, false);
@@ -788,10 +830,8 @@ function buildBougainvilleaGeometry(seed, blossomHex) {
     const dist = 0.22 + rng() * 0.35;
     const py = 0.18 + rng() * 0.42;
 
-    const leafCluster = new THREE.IcosahedronGeometry(0.26 + rng() * 0.14, 1);
-    leafCluster.scale(1.15, 0.75, 1.15);
-    leafCluster.translate(Math.cos(angle) * dist, py, Math.sin(angle) * dist);
-    parts.push(prepareForMerge(leafCluster, m % 2 === 0 ? '#235e28' : '#2d7031'));
+    const center = new THREE.Vector3(Math.cos(angle) * dist, py, Math.sin(angle) * dist);
+    addLeafCluster(rng, center, 0.26 + rng() * 0.14, 130, m % 2 === 0 ? '#2f6a2c' : '#437f34', parts);
 
     // 3-bract papery flower clusters on outer surface
     const flowerClusters = 4;
@@ -1029,7 +1069,7 @@ export function createVegetation() {
     }
   }
 
-  // 3. Coastal Pandanus (screwpine) & Fan Palms along beach-to-hill transition & headlands
+  // 3. Coastal Pandanus (screwpine) & Fan Coconut Trees along beach-to-hill transition & headlands
   const pandanusVariants = [buildPandanusGeometry(501), buildPandanusGeometry(502)];
   const coconutFoliageVariants = [buildCoconutFoliageGeometry(601), buildCoconutFoliageGeometry(602)];
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { noise3D, createRng } from '../utils/noise.js';
 import { getTerrainHeight, getShorelineZ } from './terrain.js';
 
@@ -157,42 +158,38 @@ function createGraniteRockMaps(size = 512) {
  * Creates an organic sculpted, stratified granite boulder geometry
  * with crevice shading and coastal lichen/moss accents.
  */
-export function createRockGeometry(radius = 1, detail = 2, seedOffset = 0, flattenY = 0.72) {
-  const geo = new THREE.IcosahedronGeometry(radius, detail);
+export function createRockGeometry(radius = 1, detail = 12, seedOffset = 0, flattenY = 0.72) {
+  const base = new THREE.IcosahedronGeometry(1, detail <= 3 ? detail * 5 + 1 : detail);
+  base.deleteAttribute('uv');
+  base.deleteAttribute('normal');
+  const geo = mergeVertices(base); // shared vertices allow smooth normals
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);
   const creviceValues = new Float32Array(pos.count);
 
+  // Random fracture planes give flat, angular granite faces
+  const rng = createRng(Math.round(seedOffset * 1000) + 11);
+  const planes = Array.from({ length: 10 }, () => ({
+    n: new THREE.Vector3(rng() * 2 - 1, rng() * 2 - 1, rng() * 2 - 1).normalize(),
+    d: 0.76 + rng() * 0.22,
+  }));
+  const v = new THREE.Vector3();
+  const p = new THREE.Vector3();
+  const n = (f, o = 0) => noise3D(v.x * f + seedOffset + o, v.y * f, v.z * f);
+
   for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i);
-    let y = pos.getY(i);
-    let z = pos.getZ(i);
-
-    const nx = x / radius;
-    const ny = y / radius;
-    const nz = z / radius;
-
-    // Macro granite form + angular ridged fracture crevices + stratified rock ledges
-    const macro = noise3D(nx * 1.35 + seedOffset, ny * 1.35, nz * 1.35);
-    const detailNoise = noise3D(nx * 3.0 + seedOffset * 2.1, ny * 3.0, nz * 3.0);
-
-    const ridgeRaw = 1.0 - Math.abs(noise3D(nx * 2.2 + seedOffset * 0.7, ny * 2.2, nz * 2.2));
-    const crevice = Math.pow(ridgeRaw, 2.2);
-
-    const strataPhase = ny * 7.5 + noise3D(nx * 1.8 + seedOffset, ny * 1.4, nz * 1.8) * 2.2;
-    const strataLedge = Math.sin(strataPhase) * 0.055;
-
-    // Broaden lower half slightly so boulders have a stable, grounded base
-    const baseFlare = ny < -0.15 ? 1.0 + (-ny - 0.15) * 0.14 : 1.0;
-
-    const disp = 1.0 + 0.26 * macro + 0.1 * detailNoise + strataLedge - crevice * 0.12;
-
-    x *= disp * baseFlare;
-    y *= disp * flattenY;
-    z *= disp * baseFlare;
-    pos.setXYZ(i, x, y, z);
-
-    creviceValues[i] = crevice;
+    v.fromBufferAttribute(pos, i).normalize();
+    p.copy(v).multiplyScalar(1.05 + 0.25 * n(1.35) + 0.11 * n(3, 7));
+    for (const plane of planes) {
+      const excess = p.dot(plane.n) - plane.d;
+      if (excess > 0) p.addScaledVector(plane.n, -excess * 0.88);
+    }
+    const crack = Math.pow(1 - Math.abs(n(2.6, 3)), 6);
+    const strata = Math.sin(v.y * 11 + n(1.8, 5) * 2.5) * 0.025;
+    p.multiplyScalar(1 + 0.045 * n(6, 13) + 0.022 * n(11, 29) + strata - crack * 0.09);
+    const flare = v.y < -0.15 ? 1 + (-v.y - 0.15) * 0.14 : 1;
+    pos.setXYZ(i, p.x * radius * flare, p.y * radius * flattenY, p.z * radius * flare);
+    creviceValues[i] = crack;
   }
 
   geo.computeVertexNormals();
@@ -248,8 +245,9 @@ export function createRockGeometry(radius = 1, detail = 2, seedOffset = 0, flatt
   }
 
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geo.computeBoundingBox();
-  return geo;
+  const rock = toCreasedNormals(geo, THREE.MathUtils.degToRad(35));
+  rock.computeBoundingBox();
+  return rock;
 }
 
 /**
@@ -421,6 +419,14 @@ export function createRocks() {
           vec4 cy = texture2D(tex, pos.xz * scale);
           vec4 cz = texture2D(tex, pos.xy * scale);
           return cx * blend.x + cy * blend.y + cz * blend.z;
+        }
+
+        // Each projection tilts the normal along its own world axes
+        vec3 rockBump(vec3 p, vec3 b, float s) {
+          vec2 a = texture2D(uRockNormal, p.zy * s).xy * 2.0 - 1.0;
+          vec2 c = texture2D(uRockNormal, p.xz * s).xy * 2.0 - 1.0;
+          vec2 d = texture2D(uRockNormal, p.xy * s).xy * 2.0 - 1.0;
+          return vec3(0.0, a.y, a.x) * b.x + vec3(c.x, 0.0, c.y) * b.y + vec3(d, 0.0) * b.z;
         }`
       )
       .replace(
@@ -433,6 +439,8 @@ export function createRocks() {
 
         vec3 rockTex = sampleRockTriplanar(uRockAlbedo, rwPos, rTri, 0.22).rgb;
         diffuseColor.rgb *= mix(vec3(1.0), rockTex * 1.12, 0.72);
+        vec3 rockFine = sampleRockTriplanar(uRockAlbedo, rwPos, rTri, 1.1).rgb;
+        diffuseColor.rgb *= mix(vec3(1.0), rockFine * 1.35, 0.4);
 
         // World-space coastal lichen/moss on upward-facing surfaces above splash zone
         float upFace = smoothstep(0.42, 0.85, rwNorm.y);
@@ -454,22 +462,17 @@ export function createRocks() {
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-        vec3 rNormalSample = sampleRockTriplanar(uRockNormal, vRockWorldPos, rTri, 0.22).xyz * 2.0 - 1.0;
-        vec3 rWorldPerturb = vec3(rNormalSample.x, rNormalSample.y * 0.4, rNormalSample.z);
-        vec3 rViewPerturb = (viewMatrix * vec4(rWorldPerturb, 0.0)).xyz;
-        normal = normalize(normal + rViewPerturb * 0.45);`
+        vec3 rBump = rockBump(vRockWorldPos, rTri, 0.22) * 0.5 + rockBump(vRockWorldPos, rTri, 1.1) * 0.35;
+        normal = normalize(normal + (viewMatrix * vec4(rBump, 0.0)).xyz);`
       );
   };
 
-  rockMat.customProgramCacheKey = () => 'kyco-rock-pbr-v2';
+  rockMat.customProgramCacheKey = () => 'kyco-rock-pbr-v3';
 
   // Pre-build varied stratified rock geometries
   const rockVariants = [
-    createRockGeometry(1.0, 3, 1.2, 0.68),
-    createRockGeometry(1.0, 3, 5.7, 0.82),
-    createRockGeometry(1.0, 3, 13.4, 0.58),
-    createRockGeometry(1.0, 3, 27.9, 0.92),
-  ];
+    [1.2, 0.68], [5.7, 0.82], [13.4, 0.58], [27.9, 0.92], [36.1, 0.74], [44.8, 0.64],
+  ].map(([seed, flat]) => createRockGeometry(1.0, 12, seed, flat));
 
   // 1. Natural Rock Arch
   group.add(createRockArch(rockMat));
