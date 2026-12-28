@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kỳ Co Beach — Quy Nhơn, Vietnam (3D Summer Scene)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene-canvas"></canvas>
+
+      <!-- Loading Overlay -->
+      <div id="loading-screen">
+        <div class="loader-card">
+          <div class="loader-wave"></div>
+          <h1>Kỳ Co Beach</h1>
+          <p>Quy Nhơn, Bình Định • Vietnam</p>
+          <span class="loader-status">Sculpting turquoise bay &amp; summer sky…</span>
+        </div>
+      </div>
+
+      <!-- Top Left Title Badge -->
+      <header class="hud-header" id="hud-header">
+        <div class="badge-location">
+          <span class="dot-live"></span>
+          <span>13°46'N 109°17'E</span>
+        </div>
+        <h1>Kỳ Co Beach</h1>
+        <p class="subtitle">Quy Nhơn City, Vietnam • Summer</p>
+      </header>
+
+      <!-- Top Right Utility Controls -->
+      <div class="hud-top-right">
+        <button class="icon-btn" id="btn-audio" title="Toggle Ocean Waves Sound" aria-label="Toggle Ocean Waves Sound">
+          <svg id="icon-audio-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <svg id="icon-audio-on" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <span>Waves</span>
+        </button>
+
+        <button class="icon-btn" id="btn-orbit" title="Toggle Auto-Orbit" aria-label="Toggle Auto-Orbit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
+            <path d="M21 3v5h-5"></path>
+          </svg>
+          <span>Auto-Orbit</span>
+        </button>
+
+        <button class="icon-btn" id="btn-hud" title="Hide/Show UI" aria-label="Hide/Show UI">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Bottom Control Dock -->
+      <div class="hud-dock" id="hud-dock">
+        <div class="dock-section">
+          <span class="dock-label">Viewpoints</span>
+          <div class="pill-group" id="camera-presets">
+            <button class="pill active" data-preset="panorama">Panoramic Bay</button>
+            <button class="pill" data-preset="pier">Cầu Yến Pier</button>
+            <button class="pill" data-preset="beach">Palms &amp; Sand</button>
+            <button class="pill" data-preset="arch">Rock Arch</button>
+            <button class="pill" data-preset="boats">Thuyền Thúng</button>
+          </div>
+        </div>
+
+        <div class="dock-divider"></div>
+
+        <div class="dock-section">
+          <span class="dock-label">Summer Light</span>
+          <div class="pill-group" id="time-presets">
+            <button class="pill active" data-time="noon">Bright Noon</button>
+            <button class="pill" data-time="afternoon">Golden 4 PM</button>
+            <button class="pill" data-time="sunset">Sunset Glow</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls Hint -->
+      <div class="controls-hint" id="controls-hint">
+        Drag to orbit • Scroll to zoom • Right-drag to pan
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
