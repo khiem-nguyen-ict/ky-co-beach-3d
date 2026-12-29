@@ -11,6 +11,7 @@ import { createPier } from './scene/pier.js';
 import { createVegetation } from './scene/vegetation.js';
 import { createProps } from './scene/props.js';
 import { createAtmosphere, createOceanAudio } from './scene/atmosphere.js';
+import { createFish } from './scene/fish.js';
 
 // Surfaces thinner than one pixel (e.g. the pier rails) can make three.js normalize a zero
 // vector in its bump-map shader. The resulting NaN pixel is smeared into a white patch by bloom.
@@ -126,6 +127,9 @@ function init() {
 
   const { group: propsGroup, bulbMat, updateProps } = createProps();
   scene.add(propsGroup);
+
+  const { group: fishGroup, updateFish } = createFish();
+  scene.add(fishGroup);
 
   const { setTimeOfDay, updateAtmosphere } = createAtmosphere(
     scene,
@@ -247,6 +251,7 @@ function init() {
     waterUniforms.uTime.value = elapsed;
     updateVegetation(elapsed);
     updateProps(elapsed);
+    updateFish(elapsed);
     updateAtmosphere(elapsed, dt);
 
     composer.render();

@@ -176,31 +176,52 @@ function createBasketBoat(rimColor, sharedMats) {
     new THREE.Vector2(1.08, 0.38),
     new THREE.Vector2(1.16, 0.68),
   ];
-  const hullGeo = new THREE.LatheGeometry(points, 28);
+  const hullGeo = new THREE.LatheGeometry(points, 48);
   const hull = new THREE.Mesh(hullGeo, bambooMat);
   hull.castShadow = true;
   hull.receiveShadow = true;
   boat.add(hull);
 
-  // Inner bottom bamboo floor disc
-  const floorDisc = new THREE.Mesh(new THREE.CircleGeometry(0.82, 24), bambooInnerMat);
+  // Watertight raised bamboo floor: it covers the sea surface inside the basket.
+  const floorDisc = new THREE.Mesh(new THREE.CircleGeometry(0.98, 36), bambooInnerMat);
   floorDisc.rotation.x = -Math.PI / 2;
-  floorDisc.position.y = 0.14;
+  floorDisc.position.y = 0.38;
   floorDisc.receiveShadow = true;
   boat.add(floorDisc);
 
+  // Fine inner edge and lower dry bilge panel make the floor read as a solid basket.
+  const innerFloorRim = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.018, 6, 36), bambooInnerMat);
+  innerFloorRim.rotation.x = Math.PI / 2;
+  innerFloorRim.position.y = 0.39;
+  boat.add(innerFloorRim);
+
+  const bilgeDisc = new THREE.Mesh(new THREE.CircleGeometry(0.58, 28), bambooInnerMat);
+  bilgeDisc.rotation.x = -Math.PI / 2;
+  bilgeDisc.position.y = 0.395;
+  bilgeDisc.receiveShadow = true;
+  boat.add(bilgeDisc);
+
   // Internal curved bamboo structural ribs
   const ribCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.28, 0.14, 0),
-    new THREE.Vector3(0.78, 0.18, 0),
-    new THREE.Vector3(1.02, 0.38, 0),
+    new THREE.Vector3(0.34, 0.38, 0),
+    new THREE.Vector3(0.78, 0.4, 0),
+    new THREE.Vector3(1.02, 0.48, 0),
     new THREE.Vector3(1.12, 0.64, 0),
   ]);
-  const ribGeo = new THREE.TubeGeometry(ribCurve, 10, 0.016, 5, false);
-  for (let i = 0; i < 12; i++) {
+  const ribGeo = new THREE.TubeGeometry(ribCurve, 14, 0.022, 6, false);
+  for (let i = 0; i < 16; i++) {
     const rib = new THREE.Mesh(ribGeo, seatMat);
-    rib.rotation.y = (i / 12) * Math.PI * 2;
+    rib.rotation.y = (i / 16) * Math.PI * 2;
     boat.add(rib);
+  }
+
+  // Concentric woven hoop bands around the basket wall.
+  for (const [radius, y, thickness] of [[0.96, 0.28, 0.018], [1.08, 0.48, 0.022], [1.14, 0.62, 0.024]]) {
+    const hoop = new THREE.Mesh(new THREE.TorusGeometry(radius, thickness, 6, 48), seatMat);
+    hoop.rotation.x = Math.PI / 2;
+    hoop.position.y = y;
+    hoop.castShadow = true;
+    boat.add(hoop);
   }
 
   // Colored gunwale rim + 16 rope lashing ties
@@ -261,6 +282,7 @@ function createWoodenBoat(woodTex, ropeMat) {
   const brassMat = new THREE.MeshStandardMaterial({ color: '#d4a338', metalness: 0.82, roughness: 0.28 });
   const glassMat = new THREE.MeshStandardMaterial({ color: '#1b3a4b', metalness: 0.3, roughness: 0.15 });
   const buoyWhite = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.5 });
+  const railMat = new THREE.MeshStandardMaterial({ color: '#f4ead7', roughness: 0.78 });
 
   // Curved planked hull
   const hullGeo = new THREE.BoxGeometry(2.4, 1.15, 7.4, 4, 4, 14);
@@ -282,6 +304,19 @@ function createWoodenBoat(woodTex, ropeMat) {
   hull.castShadow = true;
   hull.receiveShadow = true;
   boat.add(hull);
+
+  // Plank seams and rubbing strips give the hull readable panel detail.
+  for (const sx of [-1.08, 1.08]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.055, 6.3), railMat);
+    rail.position.set(sx, 0.82, -0.15);
+    rail.castShadow = true;
+    boat.add(rail);
+  }
+  for (let i = -2; i <= 2; i++) {
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(2.28, 0.018, 0.026), deckWhite);
+    seam.position.set(0, 0.42 + i * 0.16, -0.15);
+    boat.add(seam);
+  }
 
   // Teak deck floor
   const deck = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 6.4), woodMat);
@@ -491,6 +526,7 @@ function createKayak(color, woodMat) {
   const kayak = new THREE.Group();
   const hullMat = new THREE.MeshStandardMaterial({ color, roughness: 0.42 });
   const darkTrim = new THREE.MeshStandardMaterial({ color: '#222629', roughness: 0.7 });
+  const highlightMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.38, transparent: true, opacity: 0.78 });
 
   // Sculpted tapered kayak hull
   const hullGeo = new THREE.SphereGeometry(0.36, 14, 16);
@@ -510,6 +546,28 @@ function createKayak(color, woodMat) {
   hull.castShadow = true;
   hull.receiveShadow = true;
   kayak.add(hull);
+
+  // Raised cockpit rim, deck seam, and bow/stern grab handles.
+  const cockpitRim = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 8, 24), darkTrim);
+  cockpitRim.rotation.x = Math.PI / 2;
+  cockpitRim.scale.set(0.78, 1, 0.65);
+  cockpitRim.position.set(0, 0.19, -0.1);
+  kayak.add(cockpitRim);
+
+  const deckSeamCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.22, 0.12, 1.3),
+    new THREE.Vector3(-0.26, 0.19, 0),
+    new THREE.Vector3(-0.22, 0.12, -1.3),
+  ]);
+  const deckSeam = new THREE.Mesh(new THREE.TubeGeometry(deckSeamCurve, 24, 0.012, 5, false), highlightMat);
+  kayak.add(deckSeam);
+
+  for (const sz of [-1.55, 1.55]) {
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.018, 6, 12), darkTrim);
+    handle.rotation.y = Math.PI / 2;
+    handle.position.set(0, 0.16, sz);
+    kayak.add(handle);
+  }
 
   // Molded cockpit seat & backrest
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.42), darkTrim);
