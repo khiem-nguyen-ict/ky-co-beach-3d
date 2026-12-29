@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="kyco-sky" cx="40%" cy="30%" r="78%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Badge circle -->
+  <circle cx="256" cy="256" r="250" fill="url(#kyco-sky)"/>
+
+  <!-- Sun (upper right) -->
+  <circle cx="376" cy="148" r="46" fill="#FCD34D"/>
+  <circle cx="376" cy="148" r="17" fill="#FFFFFF"/>
+
+  <!-- Turquoise bay wave -->
+  <path d="M0 372 Q 140 332 256 378 T 512 332 L 512 512 L 0 512 Z" fill="#22D3EE"/>
+  <path d="M0 432 Q 160 392 256 448 T 512 392 L 512 512 L 0 512 Z" fill="#06B6D4"/>
+
+  <!-- Golden sand accent -->
+  <path d="M0 482 Q 256 462 512 482 L 512 512 L 0 512 Z" fill="#F59E0B" opacity="0.9"/>
+</svg>
