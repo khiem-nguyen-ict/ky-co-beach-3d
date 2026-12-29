@@ -794,6 +794,198 @@ function createBeachHut(woodTex, thatchTex) {
     hut.add(bulb);
   }
 
+  // ---------- Bar contents ----------
+  const barGroup = new THREE.Group();
+  hut.add(barGroup);
+
+  // Beer label texture
+  const labelCanvas = document.createElement('canvas');
+  labelCanvas.width = 256; labelCanvas.height = 128;
+  const lctx = labelCanvas.getContext('2d');
+  lctx.fillStyle = '#f5e6c8';
+  lctx.fillRect(0,0,256,128);
+  lctx.fillStyle = '#d4a017';
+  lctx.fillRect(0,0,256,24);
+  lctx.fillRect(0,104,256,24);
+  lctx.fillStyle = '#1a3a5c';
+  lctx.font = 'bold 34px sans-serif';
+  lctx.textAlign='center'; lctx.textBaseline='middle';
+  lctx.fillText('BIA QUY NHƠN', 128, 64);
+  lctx.font = 'bold 16px sans-serif';
+  lctx.fillStyle = '#2d6a4f';
+  lctx.fillText('KỲ CO', 128, 90);
+  // palm/wave
+  lctx.strokeStyle = '#2d6a4f'; lctx.lineWidth=3;
+  lctx.beginPath(); lctx.moveTo(40,110); lctx.quadraticCurveTo(80,95,120,110); lctx.stroke();
+  lctx.beginPath(); lctx.moveTo(136,110); lctx.quadraticCurveTo(176,95,216,110); lctx.stroke();
+  const beerLabelTex = new THREE.CanvasTexture(labelCanvas);
+  beerLabelTex.colorSpace = THREE.SRGBColorSpace;
+
+  const glassMat = new THREE.MeshPhysicalMaterial({ color:'#cfe8ff', roughness:0.05, transmission:0.9, thickness:0.3, transparent:true });
+  const amberMat = new THREE.MeshStandardMaterial({ color:'#d4a017', roughness:0.35 });
+  const greenGlassMat = new THREE.MeshStandardMaterial({ color:'#2d6a4f', roughness:0.3, transparent:true, opacity:0.85 });
+  const clearGlassMat = new THREE.MeshStandardMaterial({ color:'#e8f4f8', roughness:0.2, transparent:true, opacity:0.7 });
+  const coconutMat = new THREE.MeshStandardMaterial({ color:'#588157', roughness:0.65 });
+  const strawMat = new THREE.MeshStandardMaterial({ color:'#ff595e', roughness:0.4 });
+  const fruitYellow = new THREE.MeshStandardMaterial({ color:'#ffca3a', roughness:0.5 });
+  const fruitOrange = new THREE.MeshStandardMaterial({ color:'#ff8c42', roughness:0.5 });
+  const fruitPink = new THREE.MeshStandardMaterial({ color:'#ff6b9d', roughness:0.5 });
+  const bananaMat = new THREE.MeshStandardMaterial({ color:'#ffe66d', roughness:0.6 });
+  const mintMat = new THREE.MeshStandardMaterial({ color:'#2d6a4f', roughness:0.6 });
+  const limeMat = new THREE.MeshStandardMaterial({ color:'#95d5b2', roughness:0.5 });
+  const umbrellaMat = new THREE.MeshStandardMaterial({ color:'#ff595e', roughness:0.4 });
+
+  // bottle helper
+  function makeBottle(variant='amber', h=0.30) {
+    const g = new THREE.Group();
+    const bodyMat = variant==='amber' ? amberMat : (variant==='green' ? greenGlassMat : clearGlassMat);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.03, h*0.72, 10), bodyMat);
+    body.position.y = h*0.36; g.add(body);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.028, h*0.22, 8), bodyMat);
+    neck.position.y = h*0.78; g.add(neck);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.016,0.016,0.012,8), new THREE.MeshStandardMaterial({color:'#c0c0c0',metalness:0.8,roughness:0.3}));
+    cap.position.y = h*0.9; g.add(cap);
+    // label band
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.031,0.031,0.06,10), new THREE.MeshStandardMaterial({map:beerLabelTex, roughness:0.4}));
+    band.position.y = h*0.4; g.add(band);
+    return g;
+  }
+
+  // Shelves along back wall
+  for (const y of [1.15,1.65,2.15]) {
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(4.5,0.06,0.26), woodMat);
+    shelf.position.set(0, y, -1.70);
+    shelf.castShadow = true; shelf.receiveShadow = true;
+    barGroup.add(shelf);
+    // side supports
+    for (const sx of [-2.25,2.25]) {
+      const sup = new THREE.Mesh(new THREE.BoxGeometry(0.08,0.06,0.26), woodMat);
+      sup.position.set(sx, y-0.06, -1.70);
+      barGroup.add(sup);
+    }
+    // front lip
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(4.5,0.04,0.03), woodMat);
+    lip.position.set(0, y+0.03, -1.575);
+    barGroup.add(lip);
+  }
+
+  // Beer crate on counter left
+  const crate = new THREE.Mesh(new THREE.BoxGeometry(0.7,0.12,0.45), woodMat);
+  crate.position.set(-1.85, 1.385, 1.62);
+  crate.castShadow=true; barGroup.add(crate);
+  // 6 bottles 2x3
+  for (let ix=0; ix<2; ix++) for (let iz=0; iz<3; iz++) {
+    const b = makeBottle(ix%2?'green':'amber', 0.30);
+    b.position.set(-2.05+ix*0.35, 1.445, 1.48+iz*0.1);
+    barGroup.add(b);
+  }
+  // bottle opener
+  const opener = new THREE.Mesh(new THREE.BoxGeometry(0.12,0.02,0.04), new THREE.MeshStandardMaterial({color:'#c0c0c0',metalness:0.8,roughness:0.3}));
+  opener.position.set(-1.85,1.335,1.82); barGroup.add(opener);
+
+  // shelves bottles
+  const shelfBottlePositions = [[-1.8,1.185,-1.68],[-0.6,1.185,-1.68],[0.6,1.185,-1.68],[1.8,1.185,-1.68],
+    [-1.2,1.685,-1.68],[0.0,1.685,-1.68],[1.2,1.685,-1.68],
+    [-1.5,2.185,-1.68],[0.0,2.185,-1.68],[1.5,2.185,-1.68]];
+  for (let i=0;i<shelfBottlePositions.length;i++) {
+    const p=shelfBottlePositions[i];
+    const v = i%3===0?'green':(i%3===1?'amber':'clear');
+    const b = makeBottle(v, 0.28);
+    b.position.set(p[0], p[1], p[2]);
+    barGroup.add(b);
+  }
+
+  // Keg + tap on back-left
+  const keg = new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,0.55,12), new THREE.MeshStandardMaterial({color:'#8a8a8a',metalness:0.7,roughness:0.3}));
+  keg.position.set(-2.25,0.575,-1.6); keg.castShadow=true; barGroup.add(keg);
+  const tapTower = new THREE.Mesh(new THREE.BoxGeometry(0.12,0.5,0.12), new THREE.MeshStandardMaterial({color:'#c0c0c0',metalness:0.8,roughness:0.3}));
+  tapTower.position.set(-2.25,1.10,-1.45); barGroup.add(tapTower);
+  for (const tx of [-0.04,0.04]) {
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.18,6), new THREE.MeshStandardMaterial({color:'#1a1a1a',roughness:0.6}));
+    handle.position.set(-2.25+tx,1.32,-1.45); handle.rotation.z=Math.PI/2; barGroup.add(handle);
+  }
+  // 2 filled beer glasses on counter near keg
+  for (const gx of [-2.0,-1.7]) {
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.035,0.12,8), glassMat);
+    glass.position.set(gx,1.385,1.35); barGroup.add(glass);
+    const beer = new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.03,0.09,8), amberMat);
+    beer.position.set(gx,1.37,1.35); barGroup.add(beer);
+  }
+
+  // Coconuts on counter (3) + 1 on crate
+  for (const [cx,cz] of [[0.5,1.6],[0.85,1.6],[1.15,1.6]]) {
+    const coco = new THREE.Mesh(new THREE.SphereGeometry(0.075,10,8), coconutMat);
+    coco.scale.set(1,1.15,1); coco.position.set(cx,1.411, cz); barGroup.add(coco);
+    const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.006,0.16,5), strawMat);
+    straw.position.set(cx+0.02,1.50,cz); straw.rotation.z=-0.25; barGroup.add(straw);
+  }
+  const cocoCrate = new THREE.Mesh(new THREE.SphereGeometry(0.075,10,8), coconutMat);
+  cocoCrate.scale.set(1,1.15,1); cocoCrate.position.set(-1.6,1.53,1.62); barGroup.add(cocoCrate);
+  const straw2 = new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.006,0.16,5), strawMat);
+  straw2.position.set(-1.58,1.63,1.62); straw2.rotation.z=-0.25; barGroup.add(straw2);
+  // coconut water glass
+  const cwGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.04,0.14,8), glassMat);
+  cwGlass.position.set(0.15,1.395,1.35); barGroup.add(cwGlass);
+  const cwLiquid = new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.035,0.10,8), new THREE.MeshStandardMaterial({color:'#cfe8a0',roughness:0.3}));
+  cwLiquid.position.set(0.15,1.375,1.35); barGroup.add(cwLiquid);
+
+  // Fruit tray on counter right
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(0.9,0.05,0.4), woodMat);
+  tray.position.set(1.35,1.35,1.62); barGroup.add(tray);
+  // pineapple
+  const pine = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.07,0.18,8), fruitYellow);
+  pine.position.set(1.1,1.465,1.62); barGroup.add(pine);
+  // crown in green (no wasted clone)
+  const crown = new THREE.Mesh(new THREE.ConeGeometry(0.09,0.12,8), new THREE.MeshStandardMaterial({color:'#2d6a4f',roughness:0.6}));
+  crown.position.set(1.1,1.58,1.62); barGroup.add(crown);
+  // papaya
+  const papaya = new THREE.Mesh(new THREE.SphereGeometry(0.07,10,8), fruitPink);
+  papaya.scale.set(1,1.3,0.9); papaya.position.set(1.35,1.466,1.55); barGroup.add(papaya);
+  // mango
+  const mango = new THREE.Mesh(new THREE.SphereGeometry(0.06,10,8), fruitOrange);
+  mango.position.set(1.55,1.435,1.68); barGroup.add(mango);
+  // banana bunch
+  for (let i=0;i<4;i++) {
+    const ban = new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.018,0.14,6), bananaMat);
+    ban.position.set(1.3+i*0.05,1.445,1.72); ban.rotation.z=0.4; barGroup.add(ban);
+  }
+
+  // Cocktails
+  function makeCocktail(liquidColor) {
+    const g=new THREE.Group();
+    const gl=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.03,0.16,8), glassMat);
+    gl.position.y=0.08; g.add(gl);
+    const liq=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.025,0.10,8), new THREE.MeshStandardMaterial({color:liquidColor,roughness:0.2,transparent:true,opacity:0.85}));
+    liq.position.y=0.06; g.add(liq);
+    // ice
+    for (let i=0;i<3;i++){
+      const ice=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.02,0.02), clearGlassMat);
+      ice.position.set((i-1)*0.015,0.10,i*0.01); g.add(ice);
+    }
+    // garnish lime wheel
+    const lime=new THREE.Mesh(new THREE.TorusGeometry(0.02,0.006,6,12), limeMat);
+    lime.position.set(0.02,0.17,0); lime.rotation.x=Math.PI/2; g.add(lime);
+    // umbrella
+    const stick=new THREE.Mesh(new THREE.CylinderGeometry(0.003,0.003,0.12,4), new THREE.MeshStandardMaterial({color:'#fff',roughness:0.5}));
+    stick.position.set(-0.02,0.20,0); stick.rotation.z=0.3; g.add(stick);
+    for (let i=0;i<3;i++){
+      const panel=new THREE.Mesh(new THREE.PlaneGeometry(0.04,0.03), umbrellaMat);
+      panel.position.set(-0.02,0.25,0); panel.rotation.y=i*2.094; panel.rotation.x=0.6; g.add(panel);
+    }
+    // mint
+    const mint=new THREE.Mesh(new THREE.SphereGeometry(0.015,6,6), mintMat);
+    mint.position.set(0,0.17,0.01); g.add(mint);
+    return g;
+  }
+  const c1=makeCocktail('#ff8c42'); c1.position.set(0.15,1.345,1.62); barGroup.add(c1);
+  const c2=makeCocktail('#ff6b9d'); c2.position.set(1.6,0.745,2.25); barGroup.add(c2);
+  const c3=makeCocktail('#4cc9f0'); c3.position.set(-0.3,1.345,1.62); barGroup.add(c3);
+
+  // Point light
+  const light = new THREE.PointLight(0xffb36b, 4, 9, 2);
+  light.position.set(0,2.2,0.2);
+  hut.add(light);
+
   return { hut, bulbMat };
 }
 

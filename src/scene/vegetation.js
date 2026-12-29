@@ -947,6 +947,16 @@ function getTerrainSlope(x, z, centerH) {
   return Math.sqrt(dx * dx + dz * dz) / 0.8;
 }
 
+// Vegetation is excluded from the beach hut/bar footprint (roof overhang + margin)
+const BAR_HUT_X = 4;
+const BAR_HUT_Z = getShorelineZ(BAR_HUT_X) - 14.5;
+const BAR_HUT_HALF_X = 6.35;
+const BAR_HUT_HALF_Z = 5.15;
+
+function isInsideBarHut(x, z) {
+  return Math.abs(x - BAR_HUT_X) <= BAR_HUT_HALF_X && Math.abs(z - BAR_HUT_Z) <= BAR_HUT_HALF_Z;
+}
+
 /**
  * Populates coconut palms along the crescent beach, lush tropical coastal shrubs,
  * pandanus, fan palms, ferns, and bougainvillea/frangipani flowering clusters.
@@ -1026,6 +1036,9 @@ export function createVegetation() {
     const z = shore - 13 - rng() * 7.5;
     const y = getTerrainHeight(x, z);
 
+    // Skip vegetation inside bar hut/roof overhang
+    if (isInsideBarHut(x, z)) continue;
+
     const { coconutTree, crownGroup, frondAnimators, phase } = createCoconutTree(rng, scale, sharedCoconut);
     coconutTree.position.set(x, y - 0.22, z);
     coconutTree.rotation.x = (rng() - 0.5) * 0.06;
@@ -1056,6 +1069,9 @@ export function createVegetation() {
     const z = -95 + rng() * 145;
     const y = getTerrainHeight(x, z);
 
+    // Skip vegetation inside bar hut/roof overhang
+    if (isInsideBarHut(x, z)) continue;
+
     if (y > 3.2 && y < 32 && getTerrainSlope(x, z, y) < 1.35) {
       const geo = shrubVariants[Math.floor(rng() * shrubVariants.length)];
       const shrub = new THREE.Mesh(geo, floraMat);
@@ -1079,6 +1095,9 @@ export function createVegetation() {
     const z = shore - 14 - rng() * 22;
     const y = getTerrainHeight(x, z);
 
+    // Skip vegetation inside bar hut/roof overhang
+    if (isInsideBarHut(x, z)) continue;
+
     if (y > 1.8 && y < 18 && getTerrainSlope(x, z, y) < 1.1) {
       const geo = pandanusVariants[i % pandanusVariants.length];
       const pandanus = new THREE.Mesh(geo, floraMat);
@@ -1097,6 +1116,9 @@ export function createVegetation() {
     const shore = getShorelineZ(x);
     const z = shore - 15 - rng() * 16;
     const y = getTerrainHeight(x, z);
+
+    // Skip vegetation inside bar hut/roof overhang
+    if (isInsideBarHut(x, z)) continue;
 
     if (y > 2.0 && y < 14 && getTerrainSlope(x, z, y) < 1.0) {
       const geo = coconutFoliageVariants[i % coconutFoliageVariants.length];
@@ -1119,6 +1141,9 @@ export function createVegetation() {
     const shore = getShorelineZ(x);
     const z = shore - 12 - rng() * 24;
     const y = getTerrainHeight(x, z);
+
+    // Skip vegetation inside bar hut/roof overhang
+    if (isInsideBarHut(x, z)) continue;
 
     if (y > 1.7 && y < 16 && getTerrainSlope(x, z, y) < 1.15) {
       const geo = fernVariants[i % fernVariants.length];
@@ -1146,6 +1171,10 @@ export function createVegetation() {
     const [bx, bz] = bougSpots[i];
     const x = bx + (rng() - 0.5) * 1.2;
     const z = bz + (rng() - 0.5) * 1.2;
+
+    // Skip vegetation inside bar hut/roof overhang
+    if (isInsideBarHut(x, z)) continue;
+
     const y = getTerrainHeight(x, z);
     const geo = i % 2 === 0 ? bougPinkGeo : bougCoralGeo;
     const boug = new THREE.Mesh(geo, floraMat);
@@ -1162,6 +1191,9 @@ export function createVegetation() {
     [-9, -30], [12, -30.5], [25, -25.5], [-24, -24], [38, -22],
   ];
   for (const [fx, fz] of frangipaniSpots) {
+    // Skip vegetation inside bar hut/roof overhang
+    if (isInsideBarHut(fx, fz)) continue;
+
     const y = getTerrainHeight(fx, fz);
     const frang = new THREE.Mesh(frangipaniGeo, floraMat);
     const s = 1.25 + rng() * 0.35;
